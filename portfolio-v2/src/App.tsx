@@ -9,7 +9,6 @@ import {
   Menu,
   MapPin,
   X,
-  Download,
   ExternalLink,
   Code2,
   Sparkles,
@@ -71,12 +70,24 @@ function LinkedInMark() {
   );
 }
 
+function AmbientEffects() {
+  return (
+    <div className="ambient-background" aria-hidden="true">
+      <span className="ambient-particle particle-one" />
+      <span className="ambient-particle particle-two" />
+      <span className="ambient-particle particle-three" />
+      <span className="ambient-particle particle-four" />
+      <span className="ambient-particle particle-five" />
+      <span className="ambient-particle particle-six" />
+    </div>
+  );
+}
+
 const typedRoles = [
   "Machine Learning Engineer",
-  "Data Science Engineer",
-  "Python Developer",
-  "AI Enthusiast",
-  "Building Intelligent Solutions",
+  "Data Scientist",
+  "AI Engineer",
+  "Machine Learning & Data Science Engineer",
 ];
 
 function TypingText() {
@@ -115,36 +126,42 @@ function TypingText() {
     return () => window.clearTimeout(timeout);
   }, [deleting, roleIndex, text]);
 
-  const highlightLength = text.startsWith("Machine Learning")
-    ? Math.min(text.length, "Machine Learning".length)
+  const highlightPrefix =
+    roleIndex === 1 ? "Data" : roleIndex === 2 ? "AI" : "Machine Learning";
+  const highlightLength = text.startsWith(highlightPrefix)
+    ? Math.min(text.length, highlightPrefix.length)
     : 0;
 
   return (
     <span className="typing-text">
       <span aria-hidden="true">
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={roleIndex}
-            className="typing-word"
-            initial={{ opacity: 0, y: 10, filter: "blur(5px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-            transition={{ duration: 0.32, ease: "easeOut" }}
-          >
-            <span className="typed-highlight">
-              {text.slice(0, highlightLength)}
-            </span>
-            {text.slice(highlightLength)}
-          </motion.span>
-        </AnimatePresence>
+        <motion.span
+          key={roleIndex}
+          className="typing-word"
+          initial={{ opacity: 0, y: 8, filter: "blur(3px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.24, ease: "easeOut" }}
+        >
+          <span className="typed-highlight">
+            {text.slice(0, highlightLength)}
+          </span>
+          {text.slice(highlightLength)}
+        </motion.span>
       </span>
-      <span className="typing-cursor" aria-hidden="true" />
       <span className="sr-only">Machine Learning Engineer</span>
     </span>
   );
 }
 
-const nav = ["Home", "About", "Skills", "Projects", "Experience", "Contact"];
+const nav = [
+  "Home",
+  "About",
+  "Skills",
+  "Projects",
+  "Experience",
+  "Resume",
+  "Contact",
+];
 
 function Navbar() {
   const [open, setOpen] = useState(false);
@@ -179,26 +196,39 @@ function Navbar() {
   };
   return (
     <>
-      <header className="nav">
+      <header className="nav page-container">
         <button
           className="wordmark"
           onClick={() => go("Home")}
           aria-label="Go to home"
         >
-          <span>SS</span>
+          <span>S</span>
           <b>SHUBHAM SONAWANE</b>
         </button>
         <nav className="desktop-nav" aria-label="Primary navigation">
-          {nav.map((n) => (
-            <button
-              key={n}
-              className={active === n.toLowerCase() ? "active" : ""}
-              aria-current={active === n.toLowerCase() ? "location" : undefined}
-              onClick={() => go(n)}
-            >
-              {n}
-            </button>
-          ))}
+          {nav.map((n) =>
+            n === "Resume" ? (
+              <a
+                key={n}
+                className="resume-nav-link"
+                href={personal.resume}
+                download
+              >
+                {n}
+              </a>
+            ) : (
+              <button
+                key={n}
+                className={active === n.toLowerCase() ? "active" : ""}
+                aria-current={
+                  active === n.toLowerCase() ? "location" : undefined
+                }
+                onClick={() => go(n)}
+              >
+                {n}
+              </button>
+            ),
+          )}
         </nav>
         <button
           className="menu-button"
@@ -219,17 +249,53 @@ function Navbar() {
             transition={{ duration: 0.35 }}
           >
             <nav aria-label="Primary navigation">
-              {nav.map((n, i) => (
-                <button
-                  key={n}
-                  className={active === n.toLowerCase() ? "active" : ""}
-                  aria-current={active === n.toLowerCase() ? "location" : undefined}
-                  onClick={() => go(n)}
+              {nav.map((n, i) =>
+                n === "Resume" ? (
+                  <a
+                    key={n}
+                    className="menu-resume-link"
+                    href={personal.resume}
+                    download
+                    onClick={() => setOpen(false)}
+                  >
+                    <span>0{i + 1}</span>
+                    {n}
+                  </a>
+                ) : (
+                  <button
+                    key={n}
+                    className={active === n.toLowerCase() ? "active" : ""}
+                    aria-current={
+                      active === n.toLowerCase() ? "location" : undefined
+                    }
+                    onClick={() => go(n)}
+                  >
+                    <span>0{i + 1}</span>
+                    {n}
+                  </button>
+                ),
+              )}
+              <div className="menu-socials" aria-label="Social links">
+                <a
+                  href={personal.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="GitHub"
                 >
-                  <span>0{i + 1}</span>
-                  {n}
-                </button>
-              ))}
+                  <GitHubMark />
+                </a>
+                <a
+                  href={personal.linkedin}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="LinkedIn"
+                >
+                  <LinkedInMark />
+                </a>
+                <a href={`mailto:${personal.email}`} aria-label="Email">
+                  <Mail />
+                </a>
+              </div>
             </nav>
           </motion.aside>
         )}
@@ -330,9 +396,10 @@ function App() {
   };
   return (
     <>
+      <AmbientEffects />
       <Navbar />
       <main>
-        <section id="home" className="hero">
+        <section id="home" className="hero page-container">
           <motion.div
             className="hero-art"
             initial={{ opacity: 0, scale: 0.96, y: 18 }}
@@ -387,40 +454,12 @@ function App() {
                 Let's Talk <ArrowUpRight />
               </a>
             </motion.div>
-            <motion.div className="hero-socials" variants={reveal}>
-              <a
-                href={personal.github}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="GitHub"
-              >
-                <GitHubMark />
-              </a>
-              <a
-                href={personal.linkedin}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="LinkedIn"
-              >
-                <LinkedInMark />
-              </a>
-              <a href={`mailto:${personal.email}`} aria-label="Email">
-                <Mail />
-              </a>
-              <a
-                className="hero-resume-link"
-                href={personal.resume}
-                download
-              >
-                <Download /> Resume
-              </a>
-            </motion.div>
           </motion.div>
         </section>
 
         <motion.section
           id="about"
-          className="section"
+          className="section page-container"
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.2 }}
@@ -486,7 +525,7 @@ function App() {
           </div>
         </motion.section>
 
-        <section id="services" className="section">
+        <section id="services" className="section page-container">
           <SectionHeading
             label="MY EXPERTISE"
             title="WHAT I LOVE TO"
@@ -566,7 +605,7 @@ function App() {
           </div>
         </section>
 
-        <section id="skills" className="section">
+        <section id="skills" className="section page-container">
           <SectionHeading
             label="MY TECHNICAL EXPERTISE"
             title="EXPLORE MY SKILLS &"
@@ -593,7 +632,7 @@ function App() {
           </div>
         </section>
 
-        <section id="projects" className="section">
+        <section id="projects" className="section page-container">
           <SectionHeading
             label="SELECTED WORK"
             title="MY FEATURED"
@@ -663,7 +702,7 @@ function App() {
           </motion.div>
         </section>
 
-        <section id="experience" className="section">
+        <section id="experience" className="section page-container">
           <SectionHeading
             label="MY JOURNEY"
             title="MY PROFESSIONAL"
@@ -699,7 +738,7 @@ function App() {
           </div>
         </section>
 
-        <section id="education" className="section">
+        <section id="education" className="section page-container">
           <SectionHeading
             label="ACADEMIC BACKGROUND"
             title="MY"
@@ -728,7 +767,7 @@ function App() {
           </div>
         </section>
 
-        <section id="achievements" className="section">
+        <section id="achievements" className="section page-container">
           <SectionHeading
             label="RECOGNITION"
             title="ACHIEVEMENTS &"
@@ -782,7 +821,7 @@ function App() {
           </div>
         </section>
 
-        <section className="section highlights">
+        <section className="section highlights page-container">
           <SectionHeading
             label="PROJECT HIGHLIGHTS"
             title="BUILDING THROUGH"
@@ -820,7 +859,7 @@ function App() {
           </div>
         </section>
 
-        <section id="contact" className="section">
+        <section id="contact" className="section page-container">
           <div className="contact-grid">
             <div>
               <SectionHeading
@@ -922,20 +961,21 @@ function App() {
           </div>
         </section>
       </main>
-      <footer>
+      <footer className="page-container">
         <button
-          className="wordmark"
+          className="footer-thanks"
           onClick={() =>
             document
               .getElementById("home")
               ?.scrollIntoView({ behavior: "smooth" })
           }
         >
-          <span>SS</span>
-          <b>SHUBHAM SONAWANE</b>
+          Thanks for stopping by — let’s make something meaningful together!
         </button>
-        <p>Machine Learning & Data Science Engineer</p>
-        <div>
+        <p className="footer-tagline">
+          Machine Learning & Data Science Engineer
+        </p>
+        <div className="footer-socials">
           <a href={personal.linkedin} aria-label="LinkedIn">
             <LinkedInMark />
           </a>
@@ -954,7 +994,9 @@ function App() {
             <Mail />
           </a>
         </div>
-        <small>© {new Date().getFullYear()} Shubham Sonawane</small>
+        <small className="footer-copyright">
+          © {new Date().getFullYear()} Shubham Sonawane
+        </small>
       </footer>
       <AnimatePresence>
         {certificate && (
