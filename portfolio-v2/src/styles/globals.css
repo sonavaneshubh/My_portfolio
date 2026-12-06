@@ -1287,7 +1287,8 @@ footer .footer-copyright{
   font-size:.88rem;
   line-height:1.65;
 }
-.showcase-readmore{
+.showcase-readmore,
+.exp-card .showcase-readmore{
   align-self:flex-start;
   margin-top:8px;
   padding:0 0 3px;
@@ -1585,7 +1586,7 @@ footer .footer-copyright{
     inset:-16px;
     background:url("/images/profileRemoveBackground.png") center/cover no-repeat;
     filter:blur(14px) brightness(.42);
-    transform:scale(1.04);
+    transform:scale(1.1);
   }
   .hero::after{
     content:"";
@@ -1744,7 +1745,7 @@ footer .footer-copyright{
   overscroll-behavior-x:contain;
   scrollbar-width:none;
   -webkit-overflow-scrolling:touch;
-  touch-action:pan-x;
+  touch-action:pan-x pan-y;
 }
 .showcase-viewport.is-autoplaying{scroll-snap-type:none}
 .showcase-viewport::-webkit-scrollbar{display:none}
@@ -2063,6 +2064,21 @@ footer .footer-copyright{
     linear-gradient(145deg,rgba(28,31,28,.98),rgba(20,22,20,.98));
 }
 .exp-content{min-width:0}
+.exp-card:not(.is-expanded){grid-template-columns:minmax(0,1fr)}
+.exp-description{
+  display:-webkit-box;
+  margin:12px 0 0;
+  overflow:hidden;
+  color:var(--muted);
+  line-height:1.65;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+}
+.exp-description.is-expanded{
+  display:block;
+  overflow:visible;
+  -webkit-line-clamp:unset;
+}
 .exp-certificate-button{
   display:flex;
   flex-direction:column;
@@ -2204,29 +2220,6 @@ footer .footer-copyright{
   .exp-certificate-button img{
     height:auto;
     aspect-ratio:16/10;
-  }
-  .timeline .expandable:not(.open){
-    max-height:4.8em;
-    overflow:hidden;
-  }
-  .timeline .read-more{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    min-height:40px;
-    margin-top:4px;
-    padding:0 12px;
-    border:1px solid rgba(182,255,36,.38);
-    border-radius:999px;
-    background:rgba(182,255,36,.06);
-    color:var(--lime);
-    font-size:.72rem;
-    font-weight:700;
-    transition:background-color .2s ease,border-color .2s ease;
-  }
-  .timeline .read-more:hover{
-    border-color:var(--lime);
-    background:rgba(182,255,36,.12);
   }
   .certificate-card img{
     height:auto;

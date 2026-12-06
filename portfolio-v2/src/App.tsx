@@ -397,36 +397,56 @@ function SectionHeading({
   );
 }
 
-function ExpandableText({ text }: { text: string }) {
+function ExperienceCard({
+  item,
+  onOpenCertificate,
+}: {
+  item: (typeof experience)[number];
+  onOpenCertificate: (certificate: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const check = () => {
-      if (!expanded) setOverflowing(el.scrollHeight > el.clientHeight + 1);
-    };
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, [text, expanded]);
   return (
-    <>
-      <p ref={ref} className={`expandable${expanded ? " open" : ""}`}>
-        {text}
-      </p>
-      {(overflowing || expanded) && (
+    <div className={`exp-card${expanded ? " is-expanded" : ""}`}>
+      <div className="exp-content">
+        <span>{item.duration}</span>
+        <h3>{item.role}</h3>
+        <h4>{item.organization}</h4>
+        <p className={`exp-description${expanded ? " is-expanded" : ""}`}>
+          {item.description}
+        </p>
+        {expanded && (
+          <div className="tags">
+            {item.skills.map((skill) => (
+              <span key={skill}>{skill}</span>
+            ))}
+          </div>
+        )}
         <button
           type="button"
-          className="read-more"
+          className="showcase-readmore"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? "Read less" : "Read more"}
         </button>
+      </div>
+      {expanded && item.certificate && (
+        <button
+          className="exp-certificate-button"
+          onClick={() => onOpenCertificate(item.certificate!)}
+          aria-label={`Open ${item.organization} certificate`}
+        >
+          <img
+            src={item.certificate}
+            alt={`${item.organization} experience certificate`}
+            loading="lazy"
+            width="320"
+            height="220"
+          />
+          <span>VIEW CERTIFICATE <Award /></span>
+        </button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -760,35 +780,10 @@ function App() {
                 onPointerLeave={resetCardTilt}
               >
                 <span className="timeline-dot">{i + 1}</span>
-                <div className="exp-card">
-                  <div className="exp-content">
-                    <span>{e.duration}</span>
-                    <h3>{e.role}</h3>
-                    <h4>{e.organization}</h4>
-                    <ExpandableText text={e.description} />
-                    <div className="tags">
-                      {e.skills.map((skill) => (
-                        <span key={skill}>{skill}</span>
-                      ))}
-                    </div>
-                  </div>
-                  {e.certificate && (
-                    <button
-                      className="exp-certificate-button"
-                      onClick={() => setCertificate(e.certificate!)}
-                      aria-label={`Open ${e.organization} certificate`}
-                    >
-                      <img
-                        src={e.certificate}
-                        alt={`${e.organization} experience certificate`}
-                        loading="lazy"
-                        width="320"
-                        height="220"
-                      />
-                      <span>VIEW CERTIFICATE <Award /></span>
-                    </button>
-                  )}
-                </div>
+                <ExperienceCard
+                  item={e}
+                  onOpenCertificate={setCertificate}
+                />
               </motion.article>
             ))}
           </div>
