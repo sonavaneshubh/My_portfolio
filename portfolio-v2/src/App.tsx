@@ -568,13 +568,13 @@ function App() {
           viewport={{ once: true, amount: 0.2 }}
           variants={reveal}
         >
+          <SectionHeading
+            label="ABOUT ME"
+            title="PASSIONATE ABOUT AI,"
+            accent="DATA & INNOVATION"
+          />
           <div className="about-grid">
             <div>
-              <SectionHeading
-                label="ABOUT ME"
-                title="PASSIONATE ABOUT AI,"
-                accent="DATA & INNOVATION"
-              />
               <p className="lead">
                 I'm a third-year Artificial Intelligence and Data Science
                 engineering student at Zeal College of Engineering & Research,
@@ -890,13 +890,13 @@ function App() {
         </section>
 
         <section id="contact" className="section page-container">
+          <SectionHeading
+            label="GET IN TOUCH"
+            title="LET'S BUILD SOMETHING"
+            accent="AMAZING TOGETHER"
+          />
           <div className="contact-grid">
             <div>
-              <SectionHeading
-                label="GET IN TOUCH"
-                title="LET'S BUILD SOMETHING"
-                accent="AMAZING TOGETHER"
-              />
               <p className="lead">
                 Have an idea, project or opportunity? I'd love to connect and
                 explore how we can build something meaningful together.

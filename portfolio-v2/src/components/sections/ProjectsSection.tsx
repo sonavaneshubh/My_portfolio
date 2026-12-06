@@ -8,6 +8,7 @@ import {
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
+  ReactNode,
 } from "react";
 import { useReducedMotion } from "framer-motion";
 import {
@@ -29,52 +30,32 @@ function GitHubIcon() {
   );
 }
 
-function ProjectDescription({
+function ProjectDetails({
   text,
   interactive,
+  expanded,
+  onToggle,
+  children,
 }: {
   text: string;
   interactive: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
-  const ref = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    const check = () => {
-      if (!expanded) setOverflowing(element.scrollHeight > element.clientHeight + 1);
-    };
-
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(element);
-    window.addEventListener("resize", check);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", check);
-    };
-  }, [text, expanded]);
-
   return (
     <>
-      <p ref={ref} className={`showcase-desc${expanded ? " is-open" : ""}`}>
-        {text}
-      </p>
-      {(overflowing || expanded) && (
-        <button
-          type="button"
-          className="showcase-readmore"
-          tabIndex={interactive ? undefined : -1}
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-        >
-          {expanded ? "Read less" : "Read more"}
-        </button>
-      )}
+      <p className="showcase-desc">{text}</p>
+      {expanded && <div className="showcase-details">{children}</div>}
+      <button
+        type="button"
+        className="showcase-readmore"
+        tabIndex={interactive ? undefined : -1}
+        onClick={onToggle}
+        aria-expanded={expanded}
+      >
+        {expanded ? "Read less" : "Read more"}
+      </button>
     </>
   );
 }
@@ -94,6 +75,8 @@ function ShowcaseSlide({
   tiltEnabled,
   interactive,
 }: ShowcaseSlideProps) {
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!tiltEnabled || event.pointerType !== "mouse") return;
 
@@ -121,7 +104,7 @@ function ShowcaseSlide({
       aria-label={`${index + 1}: ${project.name}`}
     >
       <article
-        className="showcase-card"
+        className={`showcase-card${detailsExpanded ? " is-expanded" : ""}`}
         onPointerMove={handlePointerMove}
         onPointerLeave={resetTilt}
       >
@@ -148,45 +131,49 @@ function ShowcaseSlide({
         </div>
 
         <div className="showcase-body">
-          <div className="showcase-meta">
-            <span className="showcase-category">{project.category}</span>
-            {project.status && (
-              <span className="showcase-status">{project.status}</span>
-            )}
-          </div>
           <h3>{project.name}</h3>
-          <ProjectDescription
+          <ProjectDetails
             text={project.description}
             interactive={interactive}
-          />
-          <div className="showcase-tags">
-            {project.technologies.map((technology) => (
-              <span key={technology}>{technology}</span>
-            ))}
-          </div>
-          <div className="showcase-links">
-            {project.github && (
-              <a
-                href={project.github}
-                target="_blank"
-                rel="noreferrer"
-                tabIndex={interactive ? undefined : -1}
-              >
-                <GitHubIcon /> GitHub
-              </a>
-            )}
-            {project.live && (
-              <a
-                href={project.live}
-                target="_blank"
-                rel="noreferrer"
-                className="showcase-live"
-                tabIndex={interactive ? undefined : -1}
-              >
-                <ExternalLink /> View live <ArrowUpRight />
-              </a>
-            )}
-          </div>
+            expanded={detailsExpanded}
+            onToggle={() => setDetailsExpanded((value) => !value)}
+          >
+            <div className="showcase-meta">
+              <span className="showcase-category">{project.category}</span>
+              {project.status && (
+                <span className="showcase-status">{project.status}</span>
+              )}
+            </div>
+            <p className="showcase-full-desc">{project.description}</p>
+            <div className="showcase-tags">
+              {project.technologies.map((technology) => (
+                <span key={technology}>{technology}</span>
+              ))}
+            </div>
+            <div className="showcase-links">
+              {project.github && (
+                <a
+                  href={project.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  tabIndex={interactive ? undefined : -1}
+                >
+                  <GitHubIcon /> GitHub
+                </a>
+              )}
+              {project.live && (
+                <a
+                  href={project.live}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="showcase-live"
+                  tabIndex={interactive ? undefined : -1}
+                >
+                  <ExternalLink /> View live <ArrowUpRight />
+                </a>
+              )}
+            </div>
+          </ProjectDetails>
         </div>
       </article>
     </div>
@@ -202,6 +189,7 @@ export default function ProjectsSection() {
   const firstGroupRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef<number | null>(null);
   const resumeTimer = useRef<number | null>(null);
+  const autoIndexRef = useRef(0);
 
   const prefersReducedMotion = Boolean(useReducedMotion());
 
@@ -239,25 +227,67 @@ export default function ProjectsSection() {
     const firstGroup = firstGroupRef.current;
     if (!viewport || !firstGroup || prefersReducedMotion || galleryPaused || total <= 1) return;
 
-    let frame = 0;
-    let previousTime = 0;
-    const move = (time: number) => {
-      if (previousTime) {
-        const elapsed = Math.min(time - previousTime, 50);
-        const loopWidth = firstGroup.getBoundingClientRect().width;
-        if (loopWidth > 0) {
-          viewport.scrollLeft += elapsed * 0.032;
-          if (viewport.scrollLeft >= loopWidth) {
-            viewport.scrollLeft -= loopWidth;
-          }
-        }
-      }
-      previousTime = time;
-      frame = window.requestAnimationFrame(move);
+    let timer = 0;
+    let frame: number | null = null;
+    let cancelled = false;
+    autoIndexRef.current = Math.min(autoIndexRef.current, total - 1);
+
+    const scheduleNext = () => {
+      timer = window.setTimeout(advance, 3000);
     };
 
-    frame = window.requestAnimationFrame(move);
-    return () => window.cancelAnimationFrame(frame);
+    const advance = () => {
+      if (cancelled) return;
+
+      const nextIndex = (autoIndexRef.current + 1) % total;
+      const groups = railRef.current?.querySelectorAll<HTMLElement>(".showcase-group");
+      const targetGroup = nextIndex === 0 ? groups?.[1] : firstGroup;
+      const targetSlide = targetGroup?.querySelectorAll<HTMLElement>(".showcase-slide")[nextIndex];
+      if (!targetSlide) {
+        scheduleNext();
+        return;
+      }
+
+      const viewportRect = viewport.getBoundingClientRect();
+      const slideRect = targetSlide.getBoundingClientRect();
+      const start = viewport.scrollLeft;
+      const target =
+        start +
+        slideRect.left -
+        viewportRect.left -
+        (viewport.clientWidth - slideRect.width) / 2;
+      const loopWidth = firstGroup.getBoundingClientRect().width;
+      let startTime: number | null = null;
+
+      const animate = (time: number) => {
+        if (cancelled) return;
+        if (startTime === null) startTime = time;
+        const progress = Math.min((time - startTime) / 700, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        viewport.scrollLeft = start + (target - start) * eased;
+
+        if (progress < 1) {
+          frame = window.requestAnimationFrame(animate);
+          return;
+        }
+
+        if (nextIndex === 0) {
+          viewport.scrollLeft -= loopWidth;
+        }
+        autoIndexRef.current = nextIndex;
+        setActiveIndex(nextIndex);
+        scheduleNext();
+      };
+
+      frame = window.requestAnimationFrame(animate);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
   }, [galleryPaused, prefersReducedMotion, total]);
 
   useEffect(
@@ -290,6 +320,7 @@ export default function ProjectsSection() {
         left,
         behavior: prefersReducedMotion ? "auto" : "smooth",
       });
+      autoIndexRef.current = next;
       setActiveIndex(next);
     },
     [prefersReducedMotion, total],
@@ -324,28 +355,23 @@ export default function ProjectsSection() {
       if (!viewport || !firstGroup || total === 0) return;
 
       const slides = Array.from(
-        firstGroup.querySelectorAll<HTMLElement>(".showcase-slide"),
+        railRef.current?.querySelectorAll<HTMLElement>(".showcase-slide") ?? [],
       );
-      const loopWidth = firstGroup.getBoundingClientRect().width;
-      const center =
-        loopWidth > 0
-          ? (viewport.scrollLeft + viewport.clientWidth / 2) % loopWidth
-          : viewport.scrollLeft + viewport.clientWidth / 2;
+      const center = viewport.clientWidth / 2;
       let closest = 0;
       let best = Number.POSITIVE_INFINITY;
 
       slides.forEach((slide, index) => {
-        const viewportRect = viewport.getBoundingClientRect();
         const rect = slide.getBoundingClientRect();
-        const slideCenter =
-          rect.left - viewportRect.left + viewport.scrollLeft + rect.width / 2;
+        const slideCenter = rect.left - viewport.getBoundingClientRect().left + rect.width / 2;
         const difference = Math.abs(slideCenter - center);
         if (difference < best) {
           best = difference;
-          closest = index;
+          closest = index % total;
         }
       });
 
+      autoIndexRef.current = closest;
       setActiveIndex((current) => (current === closest ? current : closest));
     });
   }, [total]);
@@ -353,6 +379,7 @@ export default function ProjectsSection() {
   const changeFilter = (category: string) => {
     setFilter(category);
     setActiveIndex(0);
+    autoIndexRef.current = 0;
     const viewport = viewportRef.current;
     if (viewport) viewport.scrollTo({ left: 0, behavior: "auto" });
   };
@@ -451,22 +478,6 @@ export default function ProjectsSection() {
           </div>
 
           <div className="showcase-controls page-container">
-            <div className="showcase-controls-left">
-              <div className="showcase-count" aria-hidden="true">
-                <em>{pad(safeIndex + 1)}</em>
-                <span>/</span>
-                {pad(total)}
-              </div>
-            </div>
-
-            <div className="showcase-progress" aria-hidden="true">
-              <span
-                style={{
-                  width: `${total <= 1 ? 100 : ((safeIndex + 1) / total) * 100}%`,
-                }}
-              />
-            </div>
-
             <p className="showcase-hint">
               Hover or focus to pause · swipe to explore
             </p>

@@ -1104,7 +1104,8 @@ footer .footer-copyright{
   position:relative;
   display:grid;
   grid-template-columns:minmax(0,1.16fr) minmax(300px,.84fr);
-  height:clamp(440px,64svh,590px);
+  height:auto;
+  min-height:0;
   overflow:hidden;
   border:1px solid rgba(182,255,36,.2);
   border-radius:26px;
@@ -1225,7 +1226,9 @@ footer .footer-copyright{
   display:flex;
   flex-direction:column;
   justify-content:center;
+  min-height:0;
   min-width:0;
+  overflow:visible;
   padding:clamp(22px,2.6vw,38px);
   background:linear-gradient(180deg,rgba(15,18,15,.34),rgba(9,11,9,.72));
 }
@@ -1254,11 +1257,16 @@ footer .footer-copyright{
   line-height:1;
 }
 .showcase-body h3{
+  display:-webkit-box;
   margin:clamp(10px,1.2vw,16px) 0;
+  min-height:2.16em;
+  overflow:hidden;
   color:var(--text);
   font-size:clamp(1.35rem,2vw,2.05rem);
   line-height:1.08;
   letter-spacing:-.035em;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
 }
 .showcase-desc{
   display:-webkit-box;
@@ -1268,12 +1276,16 @@ footer .footer-copyright{
   font-size:.88rem;
   line-height:1.65;
   -webkit-box-orient:vertical;
-  -webkit-line-clamp:4;
+  -webkit-line-clamp:7;
 }
-.showcase-desc.is-open{
-  display:block;
-  overflow:visible;
-  -webkit-line-clamp:unset;
+.showcase-details{
+  margin-top:14px;
+}
+.showcase-full-desc{
+  margin:12px 0 0;
+  color:var(--muted);
+  font-size:.88rem;
+  line-height:1.65;
 }
 .showcase-readmore{
   align-self:flex-start;
@@ -1491,7 +1503,7 @@ footer .footer-copyright{
   }
   .showcase-body{padding:22px}
   .showcase-body h3{font-size:clamp(1.25rem,4.8vw,1.6rem)}
-  .showcase-desc{-webkit-line-clamp:3}
+  .showcase-desc{-webkit-line-clamp:7}
   .showcase-controls{flex-wrap:wrap;justify-content:space-between}
   .showcase-progress{order:3;flex-basis:100%;max-width:none}
   .showcase-hint{display:none}
@@ -1558,9 +1570,14 @@ footer .footer-copyright{
 /* Seamless, pausable project and category marquees */
 .project-showcase-heading{
   align-items:center;
+  flex-direction:column;
+  justify-content:center;
+  text-align:center;
 }
+.project-showcase-heading .project-showcase-title{width:100%;text-align:center}
 .project-filters-marquee{
   width:min(100%,520px);
+  margin-inline:auto;
   overflow:hidden;
   mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%);
 }
@@ -1635,18 +1652,27 @@ footer .footer-copyright{
   flex:0 0 var(--showcase-card-width);
   scroll-snap-align:center;
   scroll-snap-stop:always;
-  opacity:1!important;
-  transform:none!important;
+  opacity:.38;
+  transform:scale(.96);
+  transition:
+    opacity .6s ease,
+    transform .7s cubic-bezier(.2,.7,.2,1);
 }
-.showcase-slide.is-active{z-index:3}
-.showcase-card{height:clamp(440px,64svh,590px)}
+.showcase-slide.is-active{
+  z-index:3;
+  opacity:1;
+  transform:scale(1);
+}
+.showcase-card{height:auto}
+.showcase-controls{justify-content:center}
 
 @media(max-width:1100px){
   .project-filters-marquee{width:100%}
 }
 @media(max-width:900px){
   .project-showcase-heading{
-    align-items:flex-start;
+    align-items:center;
+    flex-direction:column;
   }
   .project-filters-marquee{width:100%}
   .showcase-sticky{padding:10px 0 18px}
@@ -1654,7 +1680,10 @@ footer .footer-copyright{
   .showcase-card{
     height:auto;
     min-height:0;
+    grid-template-rows:auto;
   }
+  .showcase-media{aspect-ratio:16/9}
+  .showcase-body{justify-content:flex-start}
 }
 @media(max-width:600px){
   .project-showcase-heading{gap:16px}
@@ -1662,7 +1691,6 @@ footer .footer-copyright{
   .project-filters-track{animation-duration:20s}
   .project-filter-group{gap:8px}
   .showcase-group{gap:12px}
-  .showcase-card{height:auto}
 }
 @media(prefers-reduced-motion:reduce){
   .project-filters-track{animation:none}
@@ -1823,6 +1851,12 @@ footer .footer-copyright{
   background:linear-gradient(180deg,var(--lime),transparent);
   opacity:.7;
 }
+.section .section-heading{
+  width:100%;
+  text-align:center;
+}
+.section .section-heading h2{margin-inline:auto}
+.section .section-heading:before{display:none}
 .stat-card,
 .service-card,
 .skill-card,
@@ -1975,7 +2009,7 @@ footer .footer-copyright{
 }
 
 .showcase-media img{
-  object-fit:contain;
+  object-fit:cover;
   object-position:center;
   background:#101210;
   filter:saturate(.92) contrast(1.03);
