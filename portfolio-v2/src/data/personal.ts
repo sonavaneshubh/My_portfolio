@@ -53,30 +53,3 @@ export const achievements = [
       'Gained practical experience deploying websites with custom domains, SEO optimization and production hosting.',
   },
 ]
-
-export const certifications = [
-  {
-    title: 'AI/ML Internship — Sun Fibo Technology Pvt. Ltd.',
-    image: '/certificates/sun_fibo.png',
-  },
-  {
-    title: 'AI Web Development Internship — InAmigos Foundation',
-    image: '/certificates/inamigos_certificate.jpeg',
-  },
-  {
-    title: 'AI/ML Internship — Tantrata Solutions Pvt. Ltd.',
-    image: '/certificates/Tantrata .png',
-  },
-  {
-    title: 'Data Analytics Training — DataSpy Technology',
-    image: '/certificates/dataspy_certificate.jpeg',
-  },
-  {
-    title: 'Internship — Manasvi Tech Solutions Pvt. Ltd.',
-    image: '/certificates/mansvi_tech_certificate.jpeg',
-  },
-  {
-    title: 'SIH Internal Hackathon Certification',
-    image: '/certificates/sih_certificate.png',
-  },
-]

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   Award,
@@ -13,14 +14,12 @@ import {
   Sparkles,
   BarChart3,
   GraduationCap,
-  BadgeCheck,
   Phone,
 } from "lucide-react";
 import {
   personal,
   education,
   achievements,
-  certifications,
 } from "./data/personal";
 import { skillGroups } from "./data/skills";
 import { experience } from "./data/experience";
@@ -356,6 +355,23 @@ function Navbar() {
 }
 
 const reveal = { hidden: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0 } };
+function handleCardPointerMove(event: ReactPointerEvent<HTMLElement>) {
+  if (
+    event.pointerType !== "mouse" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width - 0.5;
+  const y = (event.clientY - rect.top) / rect.height - 0.5;
+  event.currentTarget.style.setProperty("--card-tilt-x", `${y * -4}deg`);
+  event.currentTarget.style.setProperty("--card-tilt-y", `${x * 5}deg`);
+  event.currentTarget.style.setProperty("--card-lift", "-7px");
+}
+function resetCardTilt(event: ReactPointerEvent<HTMLElement>) {
+  event.currentTarget.style.setProperty("--card-tilt-x", "0deg");
+  event.currentTarget.style.setProperty("--card-tilt-y", "0deg");
+  event.currentTarget.style.setProperty("--card-lift", "0px");
+}
 function SectionHeading({
   label,
   title,
@@ -404,6 +420,7 @@ function ExpandableText({ text }: { text: string }) {
         <button
           type="button"
           className="read-more"
+          aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? "Read less" : "Read more"}
@@ -417,20 +434,43 @@ function App() {
   const [certificate, setCertificate] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!certificate) return;
     const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
     modalCloseRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCertificate(null);
+      if (event.key === "Escape") {
+        setCertificate(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const modal = modalCloseRef.current?.closest<HTMLElement>(".modal");
+      if (!modal) return;
+      const focusable = Array.from(
+        modal.querySelectorAll<HTMLElement>("button, a[href], [tabindex]:not([tabindex='-1'])"),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", closeOnEscape);
+      previouslyFocused?.focus();
     };
   }, [certificate]);
+
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -446,7 +486,23 @@ function App() {
       <AmbientEffects />
       <Navbar />
       <main>
-        <section id="home" className="hero page-container">
+        <section
+          id="home"
+          ref={heroRef}
+          className="hero page-container"
+          onPointerMove={(event) => {
+            if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const x = (event.clientX - rect.left) / rect.width - 0.5;
+            const y = (event.clientY - rect.top) / rect.height - 0.5;
+            event.currentTarget.style.setProperty("--hero-x", `${x * 10}px`);
+            event.currentTarget.style.setProperty("--hero-y", `${y * 8}px`);
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty("--hero-x", "0px");
+            event.currentTarget.style.setProperty("--hero-y", "0px");
+          }}
+        >
           <motion.div
             className="hero-art"
             initial={{ opacity: 0, scale: 0.96, y: 18 }}
@@ -562,6 +618,8 @@ function App() {
                   key={s.t}
                   variants={reveal}
                   transition={{ delay: i * 0.08 }}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={resetCardTilt}
                 >
                   <s.icon />
                   <h3>{s.t}</h3>
@@ -636,6 +694,8 @@ function App() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
               >
                 <div className="card-icon">
                   <s.icon />
@@ -667,6 +727,8 @@ function App() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.06 }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
               >
                 <h3>{g.title}</h3>
                 <div>
@@ -694,21 +756,36 @@ function App() {
                 initial={{ opacity: 0, x: -20 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
               >
                 <span className="timeline-dot">{i + 1}</span>
                 <div className="exp-card">
-                  <span>{e.duration}</span>
-                  <h3>{e.role}</h3>
-                  <h4>{e.organization}</h4>
-                  <ExpandableText text={e.description} />
-                  <div className="tags">
-                    {e.skills.map((s) => (
-                      <span key={s}>{s}</span>
-                    ))}
+                  <div className="exp-content">
+                    <span>{e.duration}</span>
+                    <h3>{e.role}</h3>
+                    <h4>{e.organization}</h4>
+                    <ExpandableText text={e.description} />
+                    <div className="tags">
+                      {e.skills.map((skill) => (
+                        <span key={skill}>{skill}</span>
+                      ))}
+                    </div>
                   </div>
                   {e.certificate && (
-                    <button onClick={() => setCertificate(e.certificate!)}>
-                      VIEW CERTIFICATE <Award />
+                    <button
+                      className="exp-certificate-button"
+                      onClick={() => setCertificate(e.certificate!)}
+                      aria-label={`Open ${e.organization} certificate`}
+                    >
+                      <img
+                        src={e.certificate}
+                        alt={`${e.organization} experience certificate`}
+                        loading="lazy"
+                        width="320"
+                        height="220"
+                      />
+                      <span>VIEW CERTIFICATE <Award /></span>
                     </button>
                   )}
                 </div>
@@ -732,6 +809,8 @@ function App() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
               >
                 <div className="card-icon">
                   <GraduationCap />
@@ -749,8 +828,8 @@ function App() {
         <section id="achievements" className="section page-container">
           <SectionHeading
             label="RECOGNITION"
-            title="ACHIEVEMENTS &"
-            accent="CERTIFICATIONS"
+            title="MY"
+            accent="ACHIEVEMENTS"
           />
           <div className="achievement-grid">
             {achievements.map((a, i) => (
@@ -761,42 +840,14 @@ function App() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.06 }}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={resetCardTilt}
               >
                 <Award />
                 <h3>{a.title}</h3>
                 <p>{a.description}</p>
               </motion.article>
             ))}
-          </div>
-          <div className="certificate-grid">
-            {certifications.map((c) =>
-              c.image ? (
-                <article className="certificate-card" key={c.title}>
-                  <button onClick={() => setCertificate(c.image!)}>
-                    <img
-                      src={c.image}
-                      alt={`${c.title} certificate`}
-                      loading="lazy"
-                      width="640"
-                      height="420"
-                    />
-                    <span>
-                      VIEW CERTIFICATE <ArrowUpRight />
-                    </span>
-                  </button>
-                  <h3>{c.title}</h3>
-                </article>
-              ) : (
-                <article
-                  className="certificate-card text-card"
-                  key={c.title}
-                >
-                  <BadgeCheck />
-                  <h3>{c.title}</h3>
-                  <span>Certificate on request</span>
-                </article>
-              ),
-            )}
           </div>
         </section>
 

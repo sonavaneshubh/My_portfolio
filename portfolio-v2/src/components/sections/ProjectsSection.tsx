@@ -6,21 +6,11 @@ import {
   useState,
 } from "react";
 import type {
-  CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from "react";
+import { useReducedMotion } from "framer-motion";
 import {
-  motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
   ArrowUpRight,
   BrainCircuit,
   ExternalLink,
@@ -31,22 +21,6 @@ const categories = ["All", "AI / ML", "Data", "Machine Learning", "Web"];
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() =>
-    typeof window === "undefined" ? false : window.matchMedia(query).matches,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setMatches(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-
-  return matches;
-}
-
 function GitHubIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -55,7 +29,13 @@ function GitHubIcon() {
   );
 }
 
-function ProjectDescription({ text }: { text: string }) {
+function ProjectDescription({
+  text,
+  interactive,
+}: {
+  text: string;
+  interactive: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const ref = useRef<HTMLParagraphElement>(null);
@@ -88,6 +68,7 @@ function ProjectDescription({ text }: { text: string }) {
         <button
           type="button"
           className="showcase-readmore"
+          tabIndex={interactive ? undefined : -1}
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
         >
@@ -101,47 +82,18 @@ function ProjectDescription({ text }: { text: string }) {
 type ShowcaseSlideProps = {
   project: Project;
   index: number;
-  total: number;
   active: boolean;
-  scrollYProgress: MotionValue<number>;
-  motionEnabled: boolean;
   tiltEnabled: boolean;
+  interactive: boolean;
 };
 
 function ShowcaseSlide({
   project,
   index,
-  total,
   active,
-  scrollYProgress,
-  motionEnabled,
   tiltEnabled,
+  interactive,
 }: ShowcaseSlideProps) {
-  const offset = useTransform(scrollYProgress, (progress) => {
-    if (!motionEnabled || total <= 1) return 0;
-    return index - progress * (total - 1);
-  });
-  const rotateY = useTransform(
-    offset,
-    (value) => `${Math.max(-2.5, Math.min(2.5, value)) * -5.5}deg`,
-  );
-  const depth = useTransform(
-    offset,
-    (value) => -Math.min(2.5, Math.abs(value)) * 92,
-  );
-  const rise = useTransform(
-    offset,
-    (value) => Math.min(2.5, Math.abs(value)) * 10,
-  );
-  const scale = useTransform(
-    offset,
-    (value) => 1 - Math.min(2.5, Math.abs(value)) * 0.042,
-  );
-  const opacity = useTransform(
-    offset,
-    (value) => 1 - Math.min(2.5, Math.abs(value)) * 0.15,
-  );
-
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!tiltEnabled || event.pointerType !== "mouse") return;
 
@@ -163,13 +115,10 @@ function ShowcaseSlide({
   };
 
   return (
-    <motion.div
+    <div
       className={`showcase-slide${active ? " is-active" : ""}`}
-      style={
-        motionEnabled ? { rotateY, z: depth, y: rise, scale, opacity } : undefined
-      }
       aria-roledescription="slide"
-      aria-label={`${index + 1} of ${total}: ${project.name}`}
+      aria-label={`${index + 1}: ${project.name}`}
     >
       <article
         className="showcase-card"
@@ -180,7 +129,7 @@ function ShowcaseSlide({
           {project.image ? (
             <img
               src={project.image}
-              alt={`${project.name} preview`}
+              alt={interactive ? `${project.name} preview` : ""}
               loading={index < 2 ? "eager" : "lazy"}
               decoding="async"
               width="1672"
@@ -206,7 +155,10 @@ function ShowcaseSlide({
             )}
           </div>
           <h3>{project.name}</h3>
-          <ProjectDescription text={project.description} />
+          <ProjectDescription
+            text={project.description}
+            interactive={interactive}
+          />
           <div className="showcase-tags">
             {project.technologies.map((technology) => (
               <span key={technology}>{technology}</span>
@@ -214,7 +166,12 @@ function ShowcaseSlide({
           </div>
           <div className="showcase-links">
             {project.github && (
-              <a href={project.github} target="_blank" rel="noreferrer">
+              <a
+                href={project.github}
+                target="_blank"
+                rel="noreferrer"
+                tabIndex={interactive ? undefined : -1}
+              >
                 <GitHubIcon /> GitHub
               </a>
             )}
@@ -224,6 +181,7 @@ function ShowcaseSlide({
                 target="_blank"
                 rel="noreferrer"
                 className="showcase-live"
+                tabIndex={interactive ? undefined : -1}
               >
                 <ExternalLink /> View live <ArrowUpRight />
               </a>
@@ -231,23 +189,21 @@ function ShowcaseSlide({
           </div>
         </div>
       </article>
-    </motion.div>
+    </div>
   );
 }
 
 export default function ProjectsSection() {
   const [filter, setFilter] = useState("All");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [distance, setDistance] = useState(0);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const [galleryPaused, setGalleryPaused] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const firstGroupRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef<number | null>(null);
+  const resumeTimer = useRef<number | null>(null);
 
-  const isCompact = useMediaQuery("(max-width: 900px)");
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const motionEnabled = !isCompact && !prefersReducedMotion;
-  const interactiveScroll = !motionEnabled;
 
   const visible = useMemo(
     () =>
@@ -257,105 +213,86 @@ export default function ProjectsSection() {
     [filter],
   );
   const total = visible.length;
-  const steps = Math.max(total - 1, 0);
   const safeIndex = Math.min(activeIndex, Math.max(total - 1, 0));
-
-  const { scrollYProgress } = useScroll({
-    target: trackRef,
-    offset: ["start start", "end end"],
-  });
-  const x = useTransform(scrollYProgress, [0, 1], [0, -distance]);
-
-  useMotionValueEvent(scrollYProgress, "change", (progress) => {
-    if (!motionEnabled) return;
-    const next =
-      steps === 0
-        ? 0
-        : Math.max(0, Math.min(steps, Math.round(progress * steps)));
-    setActiveIndex((current) => (current === next ? current : next));
-  });
+  const pauseGallery = () => {
+    if (resumeTimer.current !== null) {
+      window.clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+    setGalleryPaused(true);
+  };
+  const resumeGallery = (delay = 0) => {
+    if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
+    if (!delay) {
+      resumeTimer.current = null;
+      setGalleryPaused(false);
+      return;
+    }
+    resumeTimer.current = window.setTimeout(() => {
+      resumeTimer.current = null;
+      setGalleryPaused(false);
+    }, delay);
+  };
 
   useEffect(() => {
-    const rail = railRef.current;
     const viewport = viewportRef.current;
-    if (!rail || !viewport) return;
+    const firstGroup = firstGroupRef.current;
+    if (!viewport || !firstGroup || prefersReducedMotion || galleryPaused || total <= 1) return;
 
     let frame = 0;
-    const measure = () => {
-      const slides = rail.querySelectorAll<HTMLElement>(".showcase-slide");
-      const last = slides[slides.length - 1];
-      if (!last) {
-        setDistance(0);
-        return;
+    let previousTime = 0;
+    const move = (time: number) => {
+      if (previousTime) {
+        const elapsed = Math.min(time - previousTime, 50);
+        const loopWidth = firstGroup.getBoundingClientRect().width;
+        if (loopWidth > 0) {
+          viewport.scrollLeft += elapsed * 0.032;
+          if (viewport.scrollLeft >= loopWidth) {
+            viewport.scrollLeft -= loopWidth;
+          }
+        }
       }
-
-      const next = Math.max(
-        0,
-        last.offsetLeft +
-          last.offsetWidth / 2 -
-          viewport.clientWidth / 2,
-      );
-      setDistance((current) => (Math.abs(current - next) < 0.5 ? current : next));
+      previousTime = time;
+      frame = window.requestAnimationFrame(move);
     };
 
-    measure();
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    });
-    observer.observe(rail);
-    observer.observe(viewport);
-    window.addEventListener("resize", measure);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [total, isCompact]);
+    frame = window.requestAnimationFrame(move);
+    return () => window.cancelAnimationFrame(frame);
+  }, [galleryPaused, prefersReducedMotion, total]);
 
   useEffect(
     () => () => {
       if (scrollFrame.current !== null) {
         cancelAnimationFrame(scrollFrame.current);
       }
+      if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
     },
     [],
   );
 
   const goTo = useCallback(
     (index: number) => {
-      const next = Math.max(0, Math.min(steps, index));
+      const next = Math.max(0, Math.min(total - 1, index));
+      const viewport = viewportRef.current;
+      const slides =
+        firstGroupRef.current?.querySelectorAll<HTMLElement>(".showcase-slide");
+      const slide = slides?.[next];
+      if (!viewport || !slide) return;
 
-      if (interactiveScroll) {
-        const viewport = viewportRef.current;
-        const slide =
-          viewport?.querySelectorAll<HTMLElement>(".showcase-slide")[next];
-        if (!viewport || !slide) return;
-
-        const left =
-          slide.offsetLeft - (viewport.clientWidth - slide.offsetWidth) / 2;
-        viewport.scrollTo({
-          left,
-          behavior: prefersReducedMotion ? "auto" : "smooth",
-        });
-        setActiveIndex(next);
-        return;
-      }
-
-      const track = trackRef.current;
-      if (!track) return;
-
-      const maxScroll = Math.max(0, track.offsetHeight - window.innerHeight);
-      const trackTop = track.getBoundingClientRect().top + window.scrollY;
-      const progress = steps === 0 ? 0 : next / steps;
-
-      window.scrollTo({
-        top: trackTop + maxScroll * progress,
-        behavior: "smooth",
+      const viewportRect = viewport.getBoundingClientRect();
+      const slideRect = slide.getBoundingClientRect();
+      const left =
+        viewport.scrollLeft +
+        slideRect.left -
+        viewportRect.left -
+        (viewport.clientWidth - slideRect.width) / 2;
+      viewport.scrollTo({
+        left,
+        behavior: prefersReducedMotion ? "auto" : "smooth",
       });
+      setActiveIndex(next);
     },
-    [interactiveScroll, prefersReducedMotion, steps],
+    [prefersReducedMotion, total],
   );
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -373,27 +310,35 @@ export default function ProjectsSection() {
       goTo(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      goTo(steps);
+      goTo(total - 1);
     }
   };
 
   const handleScroll = useCallback(() => {
-    if (!interactiveScroll || scrollFrame.current !== null) return;
+    if (scrollFrame.current !== null) return;
 
     scrollFrame.current = requestAnimationFrame(() => {
       scrollFrame.current = null;
       const viewport = viewportRef.current;
-      if (!viewport) return;
+      const firstGroup = firstGroupRef.current;
+      if (!viewport || !firstGroup || total === 0) return;
 
       const slides = Array.from(
-        viewport.querySelectorAll<HTMLElement>(".showcase-slide"),
+        firstGroup.querySelectorAll<HTMLElement>(".showcase-slide"),
       );
-      const center = viewport.scrollLeft + viewport.clientWidth / 2;
+      const loopWidth = firstGroup.getBoundingClientRect().width;
+      const center =
+        loopWidth > 0
+          ? (viewport.scrollLeft + viewport.clientWidth / 2) % loopWidth
+          : viewport.scrollLeft + viewport.clientWidth / 2;
       let closest = 0;
       let best = Number.POSITIVE_INFINITY;
 
       slides.forEach((slide, index) => {
-        const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
+        const viewportRect = viewport.getBoundingClientRect();
+        const rect = slide.getBoundingClientRect();
+        const slideCenter =
+          rect.left - viewportRect.left + viewport.scrollLeft + rect.width / 2;
         const difference = Math.abs(slideCenter - center);
         if (difference < best) {
           best = difference;
@@ -403,7 +348,7 @@ export default function ProjectsSection() {
 
       setActiveIndex((current) => (current === closest ? current : closest));
     });
-  }, [interactiveScroll]);
+  }, [total]);
 
   const changeFilter = (category: string) => {
     setFilter(category);
@@ -412,52 +357,57 @@ export default function ProjectsSection() {
     if (viewport) viewport.scrollTo({ left: 0, behavior: "auto" });
   };
 
-  const trackStyle = {
-    "--showcase-steps": String(steps),
-  } as CSSProperties;
-
   return (
     <section
       id="projects"
-      className={`project-showcase${motionEnabled ? " is-3d" : " is-static"}`}
+      className={`project-showcase${prefersReducedMotion ? " is-static" : " is-3d"}`}
       aria-labelledby="projects-heading"
     >
       <div className="page-container project-showcase-heading">
-        <div className="section-heading">
+        <div className="section-heading project-showcase-title">
           <span>SELECTED WORK</span>
           <h2 id="projects-heading">
             MY FEATURED <em>PROJECTS</em>
           </h2>
         </div>
         <div
-          className="filters project-filters"
+          className="project-filters-marquee"
           role="group"
           aria-label="Filter projects by category"
         >
-          {categories.map((category) => (
-            <button
-              type="button"
-              className={filter === category ? "active" : ""}
-              aria-pressed={filter === category}
-              key={category}
-              onClick={() => changeFilter(category)}
-            >
-              {category}
-            </button>
-          ))}
+          <div className="project-filters-track">
+            {[0, 1].map((copy) => (
+              <div
+                className="filters project-filters project-filter-group"
+                role={copy === 0 ? "group" : undefined}
+                aria-label={copy === 0 ? "Project categories" : undefined}
+                aria-hidden={copy === 1 ? true : undefined}
+                key={copy}
+              >
+                {categories.map((category) => (
+                  <button
+                    type="button"
+                    className={filter === category ? "active" : ""}
+                    aria-pressed={filter === category}
+                    tabIndex={copy === 1 ? -1 : undefined}
+                    key={`${category}-${copy}`}
+                    onClick={() => changeFilter(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div
-        className="project-showcase-track"
-        ref={trackRef}
-        style={trackStyle}
-      >
+      <div className="project-showcase-track">
         <div className="showcase-sticky">
           <div className="showcase-ambient" aria-hidden="true" />
 
           <div
-            className={`showcase-viewport${interactiveScroll ? " is-scrollable" : ""}`}
+            className={`showcase-viewport is-scrollable${!prefersReducedMotion && !galleryPaused ? " is-autoplaying" : ""}`}
             ref={viewportRef}
             role="region"
             aria-roledescription="carousel"
@@ -465,47 +415,43 @@ export default function ProjectsSection() {
             tabIndex={0}
             onScroll={handleScroll}
             onKeyDown={handleKeyDown}
+            onMouseEnter={pauseGallery}
+            onMouseLeave={() => resumeGallery()}
+            onFocus={pauseGallery}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                resumeGallery();
+              }
+            }}
+            onTouchStart={pauseGallery}
+            onTouchEnd={() => resumeGallery(900)}
+            onTouchCancel={() => resumeGallery(900)}
           >
-            <motion.div
-              className="showcase-rail"
-              ref={railRef}
-              style={motionEnabled ? { x } : undefined}
-            >
-              {visible.map((project, index) => (
-                <ShowcaseSlide
-                  key={project.name}
-                  project={project}
-                  index={index}
-                  total={total}
-                  active={safeIndex === index}
-                  scrollYProgress={scrollYProgress}
-                  motionEnabled={motionEnabled}
-                  tiltEnabled={!isCompact && !prefersReducedMotion}
-                />
+            <div className="showcase-rail" ref={railRef}>
+              {[0, 1].map((copy) => (
+                <div
+                  className="showcase-group"
+                  aria-hidden={copy === 1 ? true : undefined}
+                  key={copy}
+                  ref={copy === 0 ? firstGroupRef : undefined}
+                >
+                  {visible.map((project, index) => (
+                    <ShowcaseSlide
+                      key={`${project.name}-${copy}`}
+                      project={project}
+                      index={index}
+                      active={safeIndex === index}
+                      tiltEnabled={!prefersReducedMotion}
+                      interactive={copy === 0}
+                    />
+                  ))}
+                </div>
               ))}
-            </motion.div>
+            </div>
           </div>
 
           <div className="showcase-controls page-container">
             <div className="showcase-controls-left">
-              <div className="showcase-nav">
-                <button
-                  type="button"
-                  onClick={() => goTo(safeIndex - 1)}
-                  disabled={safeIndex === 0}
-                  aria-label="Previous project"
-                >
-                  <ArrowLeft />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goTo(safeIndex + 1)}
-                  disabled={safeIndex >= total - 1}
-                  aria-label="Next project"
-                >
-                  <ArrowRight />
-                </button>
-              </div>
               <div className="showcase-count" aria-hidden="true">
                 <em>{pad(safeIndex + 1)}</em>
                 <span>/</span>
@@ -522,8 +468,7 @@ export default function ProjectsSection() {
             </div>
 
             <p className="showcase-hint">
-              {isCompact ? "Swipe to explore" : "Scroll to explore"}
-              <ArrowRight />
+              Hover or focus to pause · swipe to explore
             </p>
           </div>
 
