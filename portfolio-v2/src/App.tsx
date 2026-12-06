@@ -9,7 +9,6 @@ import {
   Menu,
   MapPin,
   X,
-  ExternalLink,
   Code2,
   Sparkles,
   BarChart3,
@@ -23,9 +22,9 @@ import {
   achievements,
   certifications,
 } from "./data/personal";
-import { projects } from "./data/projects";
 import { skillGroups } from "./data/skills";
 import { experience } from "./data/experience";
+import ProjectsSection from "./components/sections/ProjectsSection";
 
 function Instagram() {
   return (
@@ -166,13 +165,47 @@ const nav = [
 function Navbar() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("home");
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
+    const menuButton = menuButtonRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Tab") return;
+
+      const panel = menuPanelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (!focusable.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
+    window.requestAnimationFrame(() => {
+      menuPanelRef.current
+        ?.querySelector<HTMLElement>("button, a")
+        ?.focus();
+    });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+      menuButton?.focus();
+    };
   }, [open]);
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -231,73 +264,91 @@ function Navbar() {
           )}
         </nav>
         <button
+          ref={menuButtonRef}
           className="menu-button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
+          aria-controls="mobile-navigation"
         >
           {open ? <X /> : <Menu />}
         </button>
       </header>
       <AnimatePresence>
         {open && (
-          <motion.aside
-            className="menu-panel"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.35 }}
-          >
-            <nav aria-label="Primary navigation">
-              {nav.map((n, i) =>
-                n === "Resume" ? (
+          <>
+            <motion.button
+              type="button"
+              className="menu-backdrop"
+              aria-label="Close menu"
+              onClick={() => setOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            />
+            <motion.aside
+              id="mobile-navigation"
+              ref={menuPanelRef}
+              className="menu-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ duration: 0.35 }}
+            >
+              <nav aria-label="Primary navigation">
+                {nav.map((n, i) =>
+                  n === "Resume" ? (
+                    <a
+                      key={n}
+                      className="menu-resume-link"
+                      href={personal.resume}
+                      download
+                      onClick={() => setOpen(false)}
+                    >
+                      <span>0{i + 1}</span>
+                      {n}
+                    </a>
+                  ) : (
+                    <button
+                      key={n}
+                      className={active === n.toLowerCase() ? "active" : ""}
+                      aria-current={
+                        active === n.toLowerCase() ? "location" : undefined
+                      }
+                      onClick={() => go(n)}
+                    >
+                      <span>0{i + 1}</span>
+                      {n}
+                    </button>
+                  ),
+                )}
+                <div className="menu-socials" aria-label="Social links">
                   <a
-                    key={n}
-                    className="menu-resume-link"
-                    href={personal.resume}
-                    download
-                    onClick={() => setOpen(false)}
+                    href={personal.github}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="GitHub"
                   >
-                    <span>0{i + 1}</span>
-                    {n}
+                    <GitHubMark />
                   </a>
-                ) : (
-                  <button
-                    key={n}
-                    className={active === n.toLowerCase() ? "active" : ""}
-                    aria-current={
-                      active === n.toLowerCase() ? "location" : undefined
-                    }
-                    onClick={() => go(n)}
+                  <a
+                    href={personal.linkedin}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="LinkedIn"
                   >
-                    <span>0{i + 1}</span>
-                    {n}
-                  </button>
-                ),
-              )}
-              <div className="menu-socials" aria-label="Social links">
-                <a
-                  href={personal.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="GitHub"
-                >
-                  <GitHubMark />
-                </a>
-                <a
-                  href={personal.linkedin}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="LinkedIn"
-                >
-                  <LinkedInMark />
-                </a>
-                <a href={`mailto:${personal.email}`} aria-label="Email">
-                  <Mail />
-                </a>
-              </div>
-            </nav>
-          </motion.aside>
+                    <LinkedInMark />
+                  </a>
+                  <a href={`mailto:${personal.email}`} aria-label="Email">
+                    <Mail />
+                  </a>
+                </div>
+              </nav>
+            </motion.aside>
+          </>
         )}
       </AnimatePresence>
     </>
@@ -363,7 +414,6 @@ function ExpandableText({ text }: { text: string }) {
 }
 
 function App() {
-  const [filter, setFilter] = useState("All");
   const [certificate, setCertificate] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
@@ -381,9 +431,6 @@ function App() {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [certificate]);
-  const categories = ["All", "AI / ML", "Data", "Machine Learning", "Web"];
-  const visible =
-    filter === "All" ? projects : projects.filter((p) => p.category === filter);
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -632,75 +679,7 @@ function App() {
           </div>
         </section>
 
-        <section id="projects" className="section page-container">
-          <SectionHeading
-            label="SELECTED WORK"
-            title="MY FEATURED"
-            accent="PROJECTS"
-          />
-          <div className="filters">
-            {categories.map((c) => (
-              <button
-                className={filter === c ? "active" : ""}
-                key={c}
-                onClick={() => setFilter(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <motion.div className="projects-grid" layout>
-            {visible.map((p) => (
-              <motion.article
-                layout
-                className={`project-card ${p.featured ? "featured" : ""}`}
-                key={p.name}
-              >
-                <div className="project-image">
-                  {p.image ? (
-                    <img
-                      src={p.image}
-                      alt={`${p.name} preview`}
-                      loading="lazy"
-                      width="1280"
-                      height="720"
-                    />
-                  ) : (
-                    <div className="project-placeholder">
-                      <BrainCircuit />
-                      <span>{p.name}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="project-info">
-                  <div className="project-meta">
-                    <span>{p.category}</span>
-                    {p.status && <b>{p.status}</b>}
-                  </div>
-                  <h3>{p.name}</h3>
-                  <ExpandableText text={p.description} />
-                  <div className="tags">
-                    {p.technologies.map((t) => (
-                      <span key={t}>{t}</span>
-                    ))}
-                  </div>
-                  <div className="project-links">
-                    {p.github && (
-                      <a href={p.github} target="_blank" rel="noreferrer">
-                        <GitHubMark /> GitHub
-                      </a>
-                    )}{" "}
-                    {p.live && (
-                      <a href={p.live} target="_blank" rel="noreferrer">
-                        <ExternalLink /> Live Demo
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </motion.article>
-            ))}
-          </motion.div>
-        </section>
+        <ProjectsSection />
 
         <section id="experience" className="section page-container">
           <SectionHeading
