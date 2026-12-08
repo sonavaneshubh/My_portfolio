@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   Award,
   BrainCircuit,
-  BriefcaseBusiness,
   Mail,
   Menu,
   MapPin,
@@ -24,6 +23,8 @@ import {
 import { skillGroups } from "./data/skills";
 import { experience } from "./data/experience";
 import ProjectsSection from "./components/sections/ProjectsSection";
+import AboutStory from "./components/sections/AboutStory";
+import WelcomeIntro from "./components/WelcomeIntro";
 
 function Instagram() {
   return (
@@ -157,13 +158,22 @@ const nav = [
   "Skills",
   "Projects",
   "Experience",
-  "Resume",
   "Contact",
+  "Resume",
 ];
 
-function Navbar() {
+function Navbar({
+  onNavigate,
+  forceVisible = false,
+}: {
+  onNavigate: (name: string) => void;
+  forceVisible?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("home");
+  const [hidden, setHidden] = useState(false);
+  const lastScrollY = useRef(0);
+  const pointerNearTop = useRef(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuPanelRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -220,15 +230,52 @@ function Navbar() {
     });
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    if (forceVisible || open) {
+      setHidden(false);
+      lastScrollY.current = window.scrollY;
+      return;
+    }
+
+    lastScrollY.current = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - lastScrollY.current;
+        lastScrollY.current = y;
+        if (y <= 8 || pointerNearTop.current) setHidden(false);
+        else if (delta > 6) setHidden(true);
+        else if (delta < -6) setHidden(false);
+      });
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const nearTop = event.clientY <= 72;
+      pointerNearTop.current = nearTop;
+      if (nearTop) setHidden(false);
+    };
+    const onFocusIn = () => setHidden(false);
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("focusin", onFocusIn);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [forceVisible, open]);
   const go = (name: string) => {
     setOpen(false);
-    document
-      .getElementById(name.toLowerCase())
-      ?.scrollIntoView({ behavior: "smooth" });
+    onNavigate(name);
   };
   return (
     <>
-      <header className="nav page-container">
+      <header className={`nav page-container${hidden ? " is-hidden" : ""}`}>
         <button
           className="wordmark"
           onClick={() => go("Home")}
@@ -453,8 +500,31 @@ function ExperienceCard({
 function App() {
   const [certificate, setCertificate] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [introEntered, setIntroEntered] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const enterPortfolio = useCallback(() => setIntroEntered(true), []);
+  const navigate = useCallback(
+    (name: string) => {
+      const target = name.toLowerCase();
+      if (!introEntered) {
+        setPendingTarget(target);
+        enterPortfolio();
+        return;
+      }
+      document.getElementById(target)?.scrollIntoView({ behavior: "smooth" });
+    },
+    [enterPortfolio, introEntered],
+  );
+  const handleIntroExitComplete = useCallback(() => {
+    if (!pendingTarget) return;
+    const target = pendingTarget;
+    setPendingTarget(null);
+    window.requestAnimationFrame(() =>
+      document.getElementById(target)?.scrollIntoView({ behavior: "smooth" }),
+    );
+  }, [pendingTarget]);
   useEffect(() => {
     if (!certificate) return;
     const previousOverflow = document.body.style.overflow;
@@ -504,8 +574,12 @@ function App() {
   return (
     <>
       <AmbientEffects />
-      <Navbar />
-      <main>
+      <Navbar onNavigate={navigate} forceVisible={!introEntered} />
+      <div
+        className={`portfolio-shell${introEntered ? " is-revealed" : ""}`}
+        inert={!introEntered ? true : undefined}
+      >
+        <main>
         <section
           id="home"
           ref={heroRef}
@@ -526,7 +600,11 @@ function App() {
           <motion.div
             className="hero-art"
             initial={{ opacity: 0, scale: 0.96, y: 18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
+            animate={
+              introEntered
+                ? { opacity: 1, scale: 1, y: 0 }
+                : { opacity: 0, scale: 0.96, y: 18 }
+            }
             transition={{ duration: 0.8, ease: "easeOut" }}
           >
             <div className="hero-dots dots-top" aria-hidden="true" />
@@ -554,7 +632,7 @@ function App() {
           <motion.div
             className="hero-copy"
             initial="hidden"
-            animate="visible"
+            animate={introEntered ? "visible" : "hidden"}
             transition={{ staggerChildren: 0.12 }}
           >
             <motion.div className="hello" variants={reveal}>
@@ -580,75 +658,11 @@ function App() {
           </motion.div>
         </section>
 
-        <motion.section
-          id="about"
-          className="section page-container"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={reveal}
-        >
-          <SectionHeading
-            label="ABOUT ME"
-            title="PASSIONATE ABOUT AI,"
-            accent="DATA & INNOVATION"
-          />
-          <div className="about-grid">
-            <div>
-              <p className="lead">
-                I'm a third-year Artificial Intelligence and Data Science
-                engineering student at Zeal College of Engineering & Research,
-                Pune, with a CGPA of 8.65/10.
-              </p>
-              <p>
-                {personal.summary} I enjoy exploring Machine Learning,
-                developing AI-powered applications and working with data to
-                solve practical problems. I am also interested in hackathons,
-                practical engineering projects and learning new technologies.
-              </p>
-              <a className="button ghost small" href="#projects">
-                EXPLORE MY WORK <ArrowUpRight />
-              </a>
-            </div>
-            <div className="stats-grid">
-              {[
-                {
-                  icon: BrainCircuit,
-                  t: "AI, Machine Learning & Data Science",
-                  d: "Core career focus",
-                },
-                {
-                  icon: BarChart3,
-                  t: "Data Science",
-                  d: "Analysis & visualization",
-                },
-                {
-                  icon: BriefcaseBusiness,
-                  t: "Practical Projects",
-                  d: "Learning through building",
-                },
-                {
-                  icon: GraduationCap,
-                  t: "Engineering Student",
-                  d: "AI & Data Science · CGPA 8.65",
-                },
-              ].map((s, i) => (
-                <motion.article
-                  className="stat-card"
-                  key={s.t}
-                  variants={reveal}
-                  transition={{ delay: i * 0.08 }}
-                  onPointerMove={handleCardPointerMove}
-                  onPointerLeave={resetCardTilt}
-                >
-                  <s.icon />
-                  <h3>{s.t}</h3>
-                  <p>{s.d}</p>
-                </motion.article>
-              ))}
-            </div>
-          </div>
-        </motion.section>
+        <AboutStory
+          summary={personal.summary}
+          onCardPointerMove={handleCardPointerMove}
+          onCardPointerLeave={resetCardTilt}
+        />
 
         <section id="services" className="section page-container">
           <SectionHeading
@@ -1052,6 +1066,10 @@ function App() {
             />
           </motion.div>
         )}
+      </AnimatePresence>
+      </div>
+      <AnimatePresence onExitComplete={handleIntroExitComplete}>
+        {!introEntered && <WelcomeIntro onEnter={enterPortfolio} />}
       </AnimatePresence>
     </>
   );
