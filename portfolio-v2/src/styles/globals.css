@@ -2489,11 +2489,11 @@ footer .footer-copyright{
 }
 @media(max-width:600px){
   .about-story-heading-stage{
-    min-height:clamp(360px,72svh,580px);
-    margin-bottom:22px;
+    min-height:clamp(240px,30svh,280px);
+    margin-bottom:12px;
   }
   .about-story-heading{
-    margin-bottom:22px;
+    margin-bottom:0;
   }
   .about-story-heading h2{
     max-width:560px;
