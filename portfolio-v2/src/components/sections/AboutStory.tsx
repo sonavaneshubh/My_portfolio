@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   PointerEvent as ReactPointerEvent,
   ReactNode,
@@ -132,7 +132,7 @@ function StoryStat({
   onPointerMove?: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
 }) {
-  const start = 0.52 + index * 0.055;
+  const start = 0.66 + index * 0.05;
   const opacity = useTransform(progress, [start, start + 0.1], [0, 1]);
   const y = useTransform(progress, [start, start + 0.16], [14, 0]);
   const stat = storyStats[index];
@@ -163,11 +163,40 @@ export default function AboutStory({
 }) {
   const trackRef = useRef<HTMLElement>(null);
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const [compactLayout, setCompactLayout] = useState(() =>
+    window.matchMedia("(max-width: 900px), (max-height: 760px)").matches,
+  );
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
   const scrollYProgress = useSectionProgress(trackRef);
 
+  useEffect(() => {
+    const compactQuery = window.matchMedia(
+      "(max-width: 900px), (max-height: 760px)",
+    );
+    const updateCompactLayout = () => setCompactLayout(compactQuery.matches);
+    const updateViewportHeight = () => setViewportHeight(window.innerHeight);
+
+    compactQuery.addEventListener("change", updateCompactLayout);
+    window.addEventListener("resize", updateViewportHeight);
+    return () => {
+      compactQuery.removeEventListener("change", updateCompactLayout);
+      window.removeEventListener("resize", updateViewportHeight);
+    };
+  }, []);
+
+  const headingOpacity = useTransform(scrollYProgress, [0.02, 0.12], [0, 1]);
+  const headingRevealY = useTransform(scrollYProgress, [0.02, 0.12], [28, 0]);
+  const headingScale = useTransform(scrollYProgress, [0.02, 0.12], [0.94, 1]);
+  const headingTravelY = useTransform(
+    scrollYProgress,
+    [0.18, 0.36],
+    [0, -Math.min(360, Math.max(210, viewportHeight * 0.28))],
+  );
+  const contentOpacity = useTransform(scrollYProgress, [0.37, 0.46], [0, 1]);
+  const contentY = useTransform(scrollYProgress, [0.37, 0.46], [24, 0]);
   const glowOpacity = useTransform(
     scrollYProgress,
-    [0.04, 0.3, 0.72, 0.96],
+    [0.02, 0.3, 0.72, 0.98],
     [0.08, 0.62, 0.48, 0.12],
   );
 
@@ -185,60 +214,88 @@ export default function AboutStory({
           style={prefersReducedMotion ? undefined : { opacity: glowOpacity }}
         />
         <div className="about-story-inner page-container">
-          <StoryReveal
-            progress={scrollYProgress}
-            start={0}
-            end={0.12}
-            reduced={prefersReducedMotion}
-          >
-            <SectionHeading />
-          </StoryReveal>
-
-          <div className="about-grid about-story-grid">
-            <div className="about-story-copy">
-              <StoryReveal
-                progress={scrollYProgress}
-                start={0.18}
-                end={0.3}
-                reduced={prefersReducedMotion}
+          <div className="about-story-heading-stage">
+            <motion.div
+              className="about-story-heading-travel"
+              style={
+                !prefersReducedMotion && !compactLayout
+                  ? { y: headingTravelY }
+                  : undefined
+              }
+            >
+              <motion.div
+                className="about-story-heading-reveal"
+                style={
+                  !prefersReducedMotion
+                    ? {
+                        opacity: headingOpacity,
+                        y: headingRevealY,
+                        scale: headingScale,
+                      }
+                    : undefined
+                }
               >
-                <p className="lead">
-                  I&apos;m a third-year Artificial Intelligence and Data Science
-                  engineering student at Zeal College of Engineering &amp;
-                  Research, Pune, with a CGPA of 8.65/10.
-                </p>
-              </StoryReveal>
-              <StoryReveal
-                className="about-story-detail"
-                progress={scrollYProgress}
-                start={0.36}
-                end={0.48}
-                reduced={prefersReducedMotion}
-              >
-                <p>
-                  {summary} I enjoy exploring Machine Learning, developing
-                  AI-powered applications and working with data to solve
-                  practical problems. I am also interested in hackathons,
-                  practical engineering projects and learning new technologies.
-                </p>
-                <a className="button ghost small" href="#projects">
-                  EXPLORE MY WORK <ArrowUpRight />
-                </a>
-              </StoryReveal>
-            </div>
+                <SectionHeading />
+              </motion.div>
+            </motion.div>
+          </div>
 
-            <div className="stats-grid about-story-stats">
-              {storyStats.map((stat, index) => (
-                <StoryStat
-                  key={stat.title}
-                  progress={scrollYProgress}
-                  index={index}
-                  reduced={prefersReducedMotion}
-                  onPointerMove={onCardPointerMove}
-                  onPointerLeave={onCardPointerLeave}
-                />
-              ))}
-            </div>
+          <div className="about-story-content-viewport">
+            <motion.div
+              className="about-story-content"
+              style={
+                !prefersReducedMotion
+                  ? { opacity: contentOpacity, y: contentY }
+                  : undefined
+              }
+            >
+              <div className="about-grid about-story-grid">
+                <div className="about-story-copy">
+                  <StoryReveal
+                    progress={scrollYProgress}
+                    start={0.42}
+                    end={0.52}
+                    reduced={prefersReducedMotion}
+                  >
+                    <p className="lead">
+                      I&apos;m a third-year Artificial Intelligence and Data Science
+                      engineering student at Zeal College of Engineering &amp;
+                      Research, Pune, with a CGPA of 8.65/10.
+                    </p>
+                  </StoryReveal>
+                  <StoryReveal
+                    className="about-story-detail"
+                    progress={scrollYProgress}
+                    start={0.53}
+                    end={0.65}
+                    reduced={prefersReducedMotion}
+                  >
+                    <p>
+                      {summary} I enjoy exploring Machine Learning, developing
+                      AI-powered applications and working with data to solve
+                      practical problems. I am also interested in hackathons,
+                      practical engineering projects and learning new technologies.
+                    </p>
+                    <a className="button ghost small" href="#projects">
+                      EXPLORE MY WORK <ArrowUpRight />
+                    </a>
+                  </StoryReveal>
+                </div>
+
+                <div className="stats-grid about-story-stats">
+                  {storyStats.map((stat, index) => (
+                    <StoryStat
+                      key={stat.title}
+                      progress={scrollYProgress}
+                      index={index}
+                      reduced={prefersReducedMotion}
+                      onPointerMove={onCardPointerMove}
+                      onPointerLeave={onCardPointerLeave}
+                    />
+                  ))}
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </div>
